@@ -8,7 +8,8 @@ use Pagerfanta\Adapter\ArrayAdapter;
 
 /**
  * One row per customer with a financial position: what they owe (unpaid orders), what they hold (store credit)
- * and the resulting net. Customers without debt and without credit are not listed.
+ * and the resulting net. Customers without debt and without credit are listed only with SHOW_EVERYONE (everybody
+ * who ever placed an order or got a credit entry).
  */
 class CustomerBalanceReport extends AbstractItemList
 {
@@ -16,6 +17,7 @@ class CustomerBalanceReport extends AbstractItemList
     const SHOW_DEBT = 'debt';
     const SHOW_CREDIT = 'credit';
     const SHOW_OPEN = 'open';
+    const SHOW_EVERYONE = 'everyone';
 
     const SORT_COLUMNS = ['debt', 'credit', 'net', 'name', 'lastOrder', 'unpaidOrders'];
 
@@ -34,7 +36,7 @@ class CustomerBalanceReport extends AbstractItemList
 
     public function setShow($show)
     {
-        $this->show = in_array($show, [self::SHOW_ALL, self::SHOW_DEBT, self::SHOW_CREDIT, self::SHOW_OPEN], true) ? $show : self::SHOW_ALL;
+        $this->show = in_array($show, [self::SHOW_ALL, self::SHOW_DEBT, self::SHOW_CREDIT, self::SHOW_OPEN, self::SHOW_EVERYONE], true) ? $show : self::SHOW_ALL;
         $this->rows = null;
     }
 
@@ -107,7 +109,7 @@ class CustomerBalanceReport extends AbstractItemList
 
     protected function load()
     {
-        $rows = $this->queryRows();
+        $rows = $this->queryRows(null, $this->show === self::SHOW_EVERYONE);
         $keywords = mb_strtolower($this->keywords);
         $show = $this->show;
         $rows = array_values(array_filter($rows, function ($row) use ($keywords, $show) {
@@ -144,9 +146,10 @@ class CustomerBalanceReport extends AbstractItemList
 
     /**
      * @param int|null $onlyUID
+     * @param bool $everyone also customers without debt and credit: everybody with an order of any state
      * @return array[]
      */
-    protected function queryRows($onlyUID = null)
+    protected function queryRows($onlyUID = null, $everyone = false)
     {
         $db = Database::connection();
         $unpaid = 'oPaid IS NULL AND oCancelled IS NULL AND oRefunded IS NULL AND externalPaymentRequested IS NULL AND oTotal > 0';
@@ -158,7 +161,8 @@ class CustomerBalanceReport extends AbstractItemList
             . ' LEFT JOIN (SELECT cID, SUM(oTotal) AS debt, COUNT(*) AS unpaidOrders, MIN(oDate) AS oldestUnpaid FROM CommunityStoreOrders WHERE ' . $unpaid . ' GROUP BY cID) d ON d.cID = u.uID'
             . ' LEFT JOIN (SELECT uID, SUM(amount) AS credit, COUNT(*) AS creditEntries, MAX(createdAt) AS lastCredit FROM csCreditEntries GROUP BY uID) c ON c.uID = u.uID'
             . ' LEFT JOIN (SELECT cID, COUNT(*) AS paidOrders, SUM(oTotal) AS paidTotal, MAX(oDate) AS lastOrder FROM CommunityStoreOrders WHERE oPaid IS NOT NULL AND oCancelled IS NULL AND oRefunded IS NULL GROUP BY cID) p ON p.cID = u.uID'
-            . ' WHERE (d.cID IS NOT NULL OR c.uID IS NOT NULL)';
+            . ' WHERE (d.cID IS NOT NULL OR c.uID IS NOT NULL'
+            . ($everyone ? ' OR EXISTS (SELECT 1 FROM CommunityStoreOrders o WHERE o.cID = u.uID)' : '') . ')';
         $params = [];
         if ($onlyUID !== null) {
             $sql .= ' AND u.uID = ?';

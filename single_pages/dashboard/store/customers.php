@@ -28,7 +28,7 @@ if ($task == 'view') {
             <div class="col-md-3">
                 <div class="form-group">
                     <?= $form->label('show', t('Show')) ?>
-                    <?= $form->select('show', ['all' => t('All customers with debt or credit'), 'debt' => t('Customers with debt'), 'credit' => t('Customers with credit'), 'open' => t('Non-zero net only')], $show) ?>
+                    <?= $form->select('show', ['all' => t('All customers with debt or credit'), 'debt' => t('Customers with debt'), 'credit' => t('Customers with credit'), 'open' => t('Non-zero net only'), 'everyone' => t('All customers, also without debt or credit')], $show) ?>
                 </div>
             </div>
             <div class="col-md-3">

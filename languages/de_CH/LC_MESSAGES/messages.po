@@ -569,3 +569,6 @@ msgstr "Dein Warenkorb hat sich seit dem letzten Versuch geändert, bitte prüfe
 #: controller.php
 msgid "This package requires that Community Store Open Orders be installed."
 msgstr "Dieses Paket benötigt das installierte Paket Community Store Open Orders."
+
+msgid "All customers, also without debt or credit"
+msgstr "Alle Kunden, auch ohne Schulden oder Guthaben"
